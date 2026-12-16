@@ -2,6 +2,9 @@ from pathlib import Path
 import hashlib, json, time, os, sys, sqlite3, logging
 from io import BytesIO
 import psutil
+from . import device
+
+device.activate()
 from .engine import run, title, accent, settings, preview, extensions
 
 
@@ -18,6 +21,18 @@ def main():
 
         app = Flask(title)
         app.config.update(MAX_CONTENT_LENGTH=64 * 1024**2, TRUSTED_HOSTS=["127.0.0.1"])
+
+        @app.errorhandler(Exception)
+        def handle(error):
+            from werkzeug.exceptions import HTTPException
+
+            if isinstance(error, HTTPException):
+                return {"error": error.name}, error.code
+            logging.exception("Conversion failed")
+            return {
+                "error": "Cannot process input or settings",
+                "type": type(error).__name__,
+            }, 422
 
         @app.post("/convert")
         def convert():
@@ -61,6 +76,8 @@ def process(name: str, data: bytes, opts: dict) -> bytes:
 
     if len(data) > 64 * 1024**2 or Path(name).suffix.lower()[1:] not in extensions:
         raise ValueError("Unsupported extension or file exceeds 64 MiB")
+    if not isinstance(opts, dict) or opts.get("device", "cpu") not in ("cpu", "cuda"):
+        raise ValueError("Invalid options or device")
     out = BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for k, v in run(data, Path(name).suffix.lower(), opts).items():
@@ -88,6 +105,20 @@ def dashboard():
         st.metric(
             "RAM available", f"{psutil.virtual_memory().available / 2**30:.1f} GB"
         )
+        st.download_button("Save preset", json.dumps(opts, indent=2), "preset.json")
+        preset = st.file_uploader("Override with saved preset", ["json"])
+        if preset:
+            try:
+                config = json.loads(preset.getvalue())
+                if set(config) != set(opts) or any(
+                    type(config[k]) is not type(v) for k, v in opts.items()
+                ):
+                    raise ValueError()
+                opts = config
+                st.json(opts)
+            except Exception:
+                st.error("Invalid preset")
+                st.stop()
     files = st.file_uploader(
         "Drop files here · 64 MiB each", extensions, accept_multiple_files=True
     )
@@ -101,7 +132,7 @@ def dashboard():
         db.commit()
     jobs = dict(
         db.execute(
-            "select rowid,name||case when error is not null then ' · failed' when result is null then ' · queued' else printf(' · %.2f s',seconds) end from jobs order by rowid desc"
+            "select rowid,name||case when error='Cancelled' then ' (cancelled)' when error is not null then ' · failed' when result is null then ' · queued' else printf(' · %.2f s',seconds) end from jobs order by rowid desc"
         )
     )
     if not jobs:
@@ -112,26 +143,9 @@ def dashboard():
         i = st.radio(
             "Select a job", list(jobs), format_func=lambda i: f"{i}   {jobs[i]}"
         )
-        if st.button("Run pending / retry failed"):
-            for (j,) in db.execute(
-                "select rowid from jobs where result is null order by rowid"
-            ).fetchall():
-                name, data, o = db.execute(
-                    "select name,data,options from jobs where rowid=?", (j,)
-                ).fetchone()
-                start = time.perf_counter()
-                try:
-                    with st.spinner(name):
-                        r = process(name, data, json.loads(o))
-                    db.execute(
-                        "update jobs set result=?,seconds=?,error=null where rowid=?",
-                        (r, time.perf_counter() - start, j),
-                    )
-                except Exception as e:
-                    logging.exception("Processing failed")
-                    db.execute("update jobs set error=? where rowid=?", (str(e), j))
-                db.commit()
-            st.rerun()
+        from .batch_worker import controls
+
+        controls(st, db, i)
         if st.button("Remove selected job"):
             db.execute("delete from jobs where rowid=?", (i,))
             db.commit()
@@ -145,6 +159,13 @@ def dashboard():
         if r:
             st.download_button("Download original results", r, "results.zip")
             with zipfile.ZipFile(BytesIO(r)) as z:
-                preview(st, data, name, z, json.loads(o), str(i))
+                preview(
+                    st,
+                    data,
+                    name,
+                    z,
+                    json.loads(o),
+                    hashlib.sha256(data + o.encode() + str(i).encode()).hexdigest(),
+                )
         with st.expander("Job settings"):
             st.json(o)

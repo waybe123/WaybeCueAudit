@@ -1,0 +1,78 @@
+[
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "driver": "610.91",
+    "python": "3.12.9",
+    "ort": "1.22.0",
+    "device": "cuda",
+    "input": "jfk.flac",
+    "sha256": "63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715",
+    "elapsed_s": 0.8071,
+    "peak_working_set_mib": 831.8,
+    "board_before_mib": 463,
+    "board_peak_mib": 706,
+    "profiled_nodes": {
+      "CPUExecutionProvider": 20
+    },
+    "backend": "cuda",
+    "compute_type": "float16",
+    "transcript": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country."
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "driver": "610.91",
+    "python": "3.12.9",
+    "ort": "1.22.0",
+    "device": "cpu",
+    "input": "jfk.flac",
+    "sha256": "63a4b1e4c1dc655ac70961ffbf518acd249df237e5a0152faae9a4a836949715",
+    "elapsed_s": 0.9531,
+    "peak_working_set_mib": 273.0,
+    "board_before_mib": 463,
+    "board_peak_mib": 463,
+    "profiled_nodes": {
+      "CPUExecutionProvider": 20
+    },
+    "backend": "cpu",
+    "compute_type": "int8_float32",
+    "transcript": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country"
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "driver": "610.91",
+    "python": "3.12.9",
+    "ort": "1.22.0",
+    "device": "cuda",
+    "input": "tr.wav",
+    "sha256": "e2efd9f3ce2fcc9e191126dcded8e674233a9ce83a9c2132541700e8f1bd57c3",
+    "elapsed_s": 0.7791,
+    "peak_working_set_mib": 832.2,
+    "board_before_mib": 463,
+    "board_peak_mib": 706,
+    "profiled_nodes": {
+      "CPUExecutionProvider": 20
+    },
+    "backend": "cuda",
+    "compute_type": "float16",
+    "transcript": "Aynı ay başka bir yolcu uçağı, meşetli ki bir piste aşevrak bir duvarı çarttı ve on yedi kişinin ölümüne neden oldu."
+  },
+  {
+    "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "driver": "610.91",
+    "python": "3.12.9",
+    "ort": "1.22.0",
+    "device": "cpu",
+    "input": "tr.wav",
+    "sha256": "e2efd9f3ce2fcc9e191126dcded8e674233a9ce83a9c2132541700e8f1bd57c3",
+    "elapsed_s": 1.0299,
+    "peak_working_set_mib": 272.6,
+    "board_before_mib": 463,
+    "board_peak_mib": 463,
+    "profiled_nodes": {
+      "CPUExecutionProvider": 20
+    },
+    "backend": "cpu",
+    "compute_type": "int8_float32",
+    "transcript": "Aynı ay başka bir yolcu uçağı, meşetli ki bir piste aşevrak bir duvarı çarptı ve on yedi kişinin ölümüne neden oldu."
+  }
+]

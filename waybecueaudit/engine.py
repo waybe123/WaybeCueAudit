@@ -1,3 +1,4 @@
+from . import device as hw
 import os, json, csv, hashlib, io, tempfile
 from pathlib import Path
 from functools import lru_cache
@@ -11,8 +12,13 @@ extensions = "wav mp3 flac mp4 mkv m4a ogg webm".split()
 
 
 def settings(st):
+    free = hw.free_mb()
+    st.caption(
+        "Tiny FP16 · allow 768 MiB VRAM including startup. "
+        + ("CUDA available with GPU setup." if free >= 768 else "CPU INT8 recommended.")
+    )
     return dict(
-        device=st.selectbox("Compute", ["cpu", "cuda"]),
+        device=hw.select(st, "Compute"),
         prompt=st.text_area("Vocabulary / prompt"),
         beam=st.slider("Beam width", 1, 8, 1),
         language=st.text_input("Language code · blank for auto"),
@@ -101,6 +107,8 @@ def export(rows):
 
 
 def run(data: bytes, ext: str, o: dict) -> dict:
+    if not 1 <= int(o.get("beam", 1)) <= 8:
+        raise ValueError("Invalid beam")
     x = decode_audio(io.BytesIO(data))
     key = hashlib.sha256(
         data
@@ -132,14 +140,38 @@ def preview(st, data, name, z, o, key):
     st.area_chart(
         np.abs(x[: len(x) // n * n].reshape(-1, n)).max(1), height=95, color=accent
     )
+    import sqlite3
+
+    revisions = sqlite3.connect("CueRevisions.sqlite")
+    revisions.execute(
+        "create table if not exists history(job, revision integer primary key, created default current_timestamp, settings, cues)"
+    )
+    history = list(
+        revisions.execute(
+            "select revision,created,cues from history where job=? order by revision desc",
+            (key,),
+        )
+    )
     rows = json.loads(z.read("cues.json"))
+    if history:
+        selected = st.selectbox(
+            "Revision",
+            history + [(0, "Original", None)],
+            format_func=lambda item: f"{item[0]} · {item[1]}",
+            key="revision" + key + str(len(history)),
+        )
+        if selected[0]:
+            rows = json.loads(selected[2])
+        key_editor = key + str(selected[0])
+    else:
+        key_editor = key + "0"
     if not rows:
         st.warning("No speech detected")
         return
     import pandas as pd
 
     fields = ["start", "end", "speaker", "text", "flags"]
-    df = st.data_editor(pd.DataFrame(rows)[fields], disabled=["flags"], key=key)
+    df = st.data_editor(pd.DataFrame(rows)[fields], disabled=["flags"], key=key_editor)
     edited = df.fillna("").to_dict("records")
     i = st.selectbox(
         "Review cue",
@@ -157,18 +189,49 @@ def preview(st, data, name, z, o, key):
         return
     clip = x[int(r["start"] * 16000) : int(r["end"] * 16000)]
     st.audio(clip, sample_rate=16000)
+    altkey = hashlib.sha256(
+        str((key_editor, i, r["start"], r["end"])).encode()
+    ).hexdigest()
     if st.button("Retry cue · beam 5"):
-        st.session_state["alt" + key + str(i)] = " ".join(
+        st.session_state["alt" + altkey] = " ".join(
             t["text"] for t in recognize(clip, 0, o | {"beam": 5})
         )
-    alt = st.session_state.get("alt" + key + str(i))
-    if alt and st.checkbox("Use alternative · " + alt, key="use" + key + str(i)):
+    alt = st.session_state.get("alt" + altkey)
+    if alt and st.checkbox("Use alternative · " + alt, key="use" + altkey):
         r["text"] = alt
     find = st.text_input("Find in all cues", key="find" + key)
     if find:
         replacement = st.text_input("Replace in export", key="replace" + key)
         for cue in edited:
             cue["text"] = cue["text"].replace(find, replacement)
+    if st.button("Save revision"):
+        revisions.execute(
+            "insert into history(job,settings,cues) values(?,?,?)",
+            (
+                key,
+                json.dumps(
+                    dict(
+                        original=o,
+                        retry_beam=5 if alt and r["text"] == alt else None,
+                        selected=i,
+                    )
+                ),
+                json.dumps(edited),
+            ),
+        )
+        revisions.commit()
+        st.rerun()
     st.code(export(edited)["captions.srt"][:1800])
+    if history:
+        audit = [
+            dict(revision=v, created=t, settings=json.loads(cfg), cues=json.loads(raw))
+            for v, t, cfg, raw in revisions.execute(
+                "select revision,created,settings,cues from history where job=? order by revision",
+                (key,),
+            )
+        ]
+        st.download_button(
+            "Revision log", json.dumps(audit, ensure_ascii=False), "revisions.json"
+        )
     for k, v in export(edited).items():
         st.download_button(k, v, k)

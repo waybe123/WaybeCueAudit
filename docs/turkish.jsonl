@@ -1,0 +1,2 @@
+{"device": "cpu", "rows": 10, "retried": 19, "standard_wer": 0.5310734463276836, "standard_cer": 0.17304747320061256, "retry_wer": 0.6101694915254238, "retry_cer": 0.19831546707503828}
+{"device": "cuda", "rows": 10, "retried": 19, "standard_wer": 0.519774011299435, "standard_cer": 0.18759571209800918, "retry_wer": 0.5254237288135594, "retry_cer": 0.166156202143951}
