@@ -1,0 +1,1 @@
+Use in a private offline session. No sandbox or authentication. Do not expose the UI or API to a network. Input limits do not prevent all parser vulnerabilities or memory exhaustion. Isolate unknown files. Local databases, caches and logs may contain sensitive data. Report vulnerabilities privately to the maintainer without uploading originals.

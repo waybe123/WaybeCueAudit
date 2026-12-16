@@ -1,0 +1,12 @@
+[build-system]
+requires=["setuptools>=70"]
+build-backend="setuptools.build_meta"
+[project]
+name="waybecueaudit"
+version="0.1.0"
+requires-python=">=3.11"
+dependencies=["streamlit>=1.45,<2","flask>=3.1,<4","psutil>=6,<8","faster-whisper>=1.2,<2","av==16.1.0","numpy>=1.26,<3"]
+[project.scripts]
+waybecueaudit="waybecueaudit:main"
+[tool.setuptools]
+packages=["waybecueaudit"]

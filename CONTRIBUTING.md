@@ -1,0 +1,1 @@
+Use Python 3.12 and pip install . pytest. Run python -m pytest and the README benchmark. Include a minimal redistributable regression case with parser or model changes. Never commit private samples or model weights.

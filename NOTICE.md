@@ -1,0 +1,1 @@
+[Systran faster-whisper-tiny](https://huggingface.co/Systran/faster-whisper-tiny) MIT, faster-whisper MIT, Silero VAD MIT. PyAV uses FFmpeg components under their own licenses. JFK excerpt from the US presidential inaugural address.
